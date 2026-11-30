@@ -1,9 +1,9 @@
 %% Set up database 
 %mms.db_init('local_file_db','/Users/cecilia/Data/MMS');
-%mms.db_init('local_file_db','/Users/cecilianorgren/Data/MMS');
+mms.db_init('local_file_db','/Users/cecilianorgren/Data/MMS');
 %mms.db_init('local_file_db','/Users/cno062/Data/MMS');
-mms.db_init('local_file_db','/Volumes/mms');
-%db_info = datastore('mms_db');
+%mms.db_init('local_file_db','/Volumes/mms');
+db_info = datastore('mms_db');
 
 units = irf_units;
 % Torbert event 
@@ -191,7 +191,7 @@ irf_legend(h(7),{'Original - (Cleaned based on 3D/time and energy/time structure
 
 PD_orig = PD_orig_mask;
 PD_clean = PD_clean_mask;
-PD_clean_diff = PD_diff_mask;
+PD_clean_diff = PD_mask_diff;
 %PD_clean = PD_orig;
 
 %% Define times, etc... things that are common for the entire study

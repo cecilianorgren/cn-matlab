@@ -13,8 +13,13 @@ classdef TSpectra
   methods
     function obj = TSpectra(time,data,depend,representation)
       obj.time = time;
+
+      [~,isort] = sort(depend);
+      for j = 1:numel(data)
+        data{j} = data{j}(:,isort);
+      end
       obj.data = data;
-      obj.depend = depend;
+      obj.depend = depend(isort);
       obj.representation = representation;
     end
 
@@ -24,6 +29,14 @@ classdef TSpectra
       sr.f = obj.depend;
     end
 
+    function TS = flim(obj,lim)
+      TS = obj;
+      i = all([TS.depend>lim(1), TS.depend<lim(end)],2);
+      TS.depend = TS.depend(i);
+      for j = 1:numel(TS.data)
+        TS.data{j} = TS.data{j}(:,i);
+      end
+    end
     function out = t(obj)
       out = obj.time.epochUnix;
     end

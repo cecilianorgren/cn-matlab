@@ -1,7 +1,9 @@
 %% Load data
 ic = 1:4;
 tint = irf.tint('2017-07-06T13:53:03.00Z/2017-07-06T13:55:33.00Z');
-mms.db_init('local_file_db','/Users/cecilia/Data/MMS');
+tint = irf.tint('2017-07-03T10:43:23.00Z/2017-07-03T10:45:23.00Z');
+
+mms.db_init('local_file_db','/Users/cecilianorgren/Data/MMS');
 %mms.db_init('local_file_db','/Volumes/mms');
 db_info = datastore('mms_db');
 
@@ -24,7 +26,7 @@ c_eval('intEdt? = irf_integrate(gseE?par);');
 flow = 50;
 c_eval('B? = gseE?par.filt(flow,0,[],5);',ic)
 c_eval('B?_int = intEdt?.filt(flow,0,[],5);',ic)
-
+%%
 T = 0.1;
 dt = 0.02;
 maxLag = 0;
