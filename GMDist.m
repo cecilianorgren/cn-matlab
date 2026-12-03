@@ -129,6 +129,76 @@ classdef GMDist
       obj.bic = B;
     end
 
+    function PD = PDist(obj,templatePDist,varargin)
+      % PDIST The mixture evaluated on a skymap grid, as a PDist.
+      %
+      %   PD = gd.PDist(templatePDist[,option,value,...])
+      %
+      %   templatePDist is a PDist skymap with the same times as the fits; it
+      %   provides the velocity grid (PDist.v) and the metadata. The output
+      %   is on that grid, in units s^3/km^6.
+      %   Needs a total density (companion n method, or 'n').
+      %   Fits with several columns (K): cell {1 x nCol}, one per column.
+      %   At times without a fit the distribution is zero.
+      %   Options:
+      %     'component'  0 (default, whole mixture), a vector of component
+      %                  numbers (their sum, one PDist), or a cell such as
+      %                  {[1 2],3} (cell of PDist).
+      %     'n'          total density [cm^-3], [nT x 1]
+      %
+      %   Self-contained version of what tsSkymap does through
+      %   pdist_generalized_maxwellian.
+      if size(obj.gmm,2) > 1               % one PDist per column of gmm
+        PD = obj.perColumn_(@(g) g.PDist(templatePDist,varargin{:}));
+        return
+      end
+      if nargin < 2 || isempty(templatePDist)
+        error('GMDist:template','PDist needs a template PDist providing the grid.')
+      end
+      p = inputParser;
+      addParameter(p,'component',0);
+      addParameter(p,'n',[]);
+      parse(p,varargin{:});
+
+      nT = size(obj.gmm,1);
+      if length(templatePDist.time) ~= nT
+        error('GMDist:template','The template has %d times but the fits have %d.',length(templatePDist.time),nT)
+      end
+      idx = obj.entryIndex_([]);
+      if all(isnan(idx)), error('GMDist:fit','No fits.'), end
+      pop = obj.populations('n',p.Results.n);
+      if all(isnan(pop.n(:)))
+        error('GMDist:n','No total density available; give ''n''.')
+      end
+      Kmax = pop.K;
+
+      % Parameters per component and time; missing ones get zero weight
+      w = 1e-3*pop.n.';                    % [K,nT]; cm^-3 -> weight for f in s^3/m^6 with v in km/s
+      w(isnan(w)) = 0;
+      mu = permute(pop.V,[2 3 1]);         % [K,3,nT], km/s
+      mu(isnan(mu)) = 0;
+      sigma = repmat(eye(3),[1 1 Kmax nT]);  % [3,3,K,nT], (km/s)^2
+      for it = 1:nT
+        if isnan(idx(it)), continue, end
+        g = obj.gmm{idx(it)};
+        sigma(:,:,1:g.NumComponents,it) = GMDist.fullSigma_(g);
+      end
+
+      % Velocity grid (km/s) at the center of each bin, f in s^3/m^6
+      pd = templatePDist.convertto('s^3/m^6');
+      [vx,vy,vz] = pd.v;
+
+      comp = p.Results.component;
+      if iscell(comp)
+        PD = cell(size(comp));
+        for i = 1:numel(comp)
+          PD{i} = GMDist.evalOnGrid_(pd,vx,vy,vz,w,mu,sigma,comp{i},Kmax);
+        end
+      else
+        PD = GMDist.evalOnGrid_(pd,vx,vy,vz,w,mu,sigma,comp,Kmax);
+      end
+    end
+
     function DB = addToDatabase(obj,db,varargin)
       p = inputParser;
       addParameter(p,'entry','add');
@@ -2465,6 +2535,31 @@ classdef GMDist
   end
 
   methods (Static, Access = private)
+    function PD = evalOnGrid_(pd,vx,vy,vz,w,mu,sigma,c,K)
+      % Sum of components c (0 = all) on the grid (vx,vy,vz) of pd, which is
+      % in s^3/m^6. w [K,nT], mu [K,3,nT], sigma [3,3,K,nT]. Output s^3/km^6.
+      if isequal(c,0), c = 1:K; end
+      if ~isnumeric(c) || isempty(c) || ~all(ismember(c,1:K)) || numel(unique(c)) ~= numel(c)
+        error('GMDist:component','''component'' must be 0 or distinct numbers in 1:%d (K = %d).',K,K)
+      end
+      nt = size(w,2);
+      f_all = zeros(size(vx));
+      for it = 1:nt
+        % A(it,:) runs over all remaining dimensions, whatever their number
+        X = [vx(it,:).', vy(it,:).', vz(it,:).'];
+        f = zeros(size(X,1),1);
+        for iK = c(:).'
+          if w(iK,it) == 0, continue, end
+          f = f + w(iK,it)*GMDist.gaussPdf_(X,mu(iK,:,it),sigma(:,:,iK,it));
+        end
+        f_all(it,:) = f.';
+      end
+      PD = pd;
+      PD.data = f_all;
+      PD = PD.convertto('s^3/km^6');
+      PD.name = 'generalized_maxwellian';
+    end
+
     function PD = skymapPD_(pd,w,mu,sigma,c,K)
       % Evaluate the sum of components c (0 = all) on the template grid.
       if isequal(c,0), c = 1:K; end

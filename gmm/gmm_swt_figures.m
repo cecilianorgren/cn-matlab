@@ -45,8 +45,8 @@ db_table_ff.t_df = time_df_ttns; % rewrite time in ttns
 %% Loop events and plot brief overview
 units = irf_units;
 
-%mms.db_init('local_file_db','/Users/cecilianorgren/Data/MMS');
-mms.db_init('local_file_db','/Volumes/mms');
+mms.db_init('local_file_db','/Users/cecilianorgren/Data/MMS');
+%mms.db_init('local_file_db','/Volumes/mms');
 
 tint = irf.tint('2017-07-09T17:30:50.000Z/2017-07-09T17:33:50.000Z');
 
@@ -115,7 +115,7 @@ doPrint = true;
   PDc = PDc(1:nMovMean:iPDist_counts.length);
 
   MP = PD.macroparticles('ntot',nMP,'skipzero',1,'scpot',scPot.resample(PD),'v_init','v2','MParts');
-
+de
   fx = PD.reduce('1D',[1 0 0]);
   fy = PD.reduce('1D',[0 1 0]);
   fz = PD.reduce('1D',[0 0 1]);
@@ -217,7 +217,7 @@ doPrint = true;
   irf_zoom(h1,'x',PD.time)
 
   %%
-  for it = 1:2:PD.length
+  for it = 117%1:2:PD.length
   
   dim = 1; % x
   if exist('hmark','var'); delete(hmark); end
@@ -254,13 +254,13 @@ doPrint = true;
   hold(hca,'off')
   hca.XLim = vlim;
   hca.YLim(1) = 1e-4;
-  hca.YScale = 'log';
+  hca.YScale = 'lin'; hca.YLim = [0 0.1];
   hca.ColorOrder = [0 0 0; colors(1:K,:)];
   irf_legend(hca,{'FPI','GM:orig.','GM.trunc.'}',[0.02 0.99],'fontsize',9)
   hca.YLabel.String = "f(v_" + comp + ") (s/m^4)";
   hca.XLabel.String = "v_" + comp + " (km/s)";
 
-  cn.print(char("GM_trunc_it=" + it))
+  %cn.print(char("GM_trunc_it=" + it))
   end
 
   %% Reduced fz
@@ -268,7 +268,7 @@ doPrint = true;
   
   K = 2;
   sortBy = 'T';
-  G = GM.slice(1:GM.nT,1).sortBy(sortBy);
+  G = GM.slice(1:GM.nT,K).sortBy(sortBy);
   PD_ = PD(1:GM.nT);
 
   str_print = sprintf('%s_M_dep_on_threshold',str_event);  
@@ -299,7 +299,7 @@ doPrint = true;
 
 
   hca = irf_panel(char("fz gmm total"));
-  specrec = GM.sortBy('T').tsReduced(dim).specrec;
+  specrec = G.sortBy('T').tsReduced(dim).specrec;
   specrec.p_label = {'PSD','s/m^4'};
   irf_spectrogram(hca,specrec)
   hca.YLabel.String = "v_" + comp + " (km/s)";
@@ -307,7 +307,7 @@ doPrint = true;
 
   for ik = [1 2]
     hca = irf_panel(char("fz gmm " + ik));
-    specrec = GM.sortBy('T').tsReduced(dim,'component',ik).specrec;
+    specrec = G.sortBy('T').tsReduced(dim,'component',ik).specrec;
     specrec.p_label = {'PSD','s/m^4'};
     %specrec.p(specrec.p<1e-20) = NaN;
     irf_spectrogram(hca,specrec)
