@@ -1,8 +1,9 @@
 %% Set up database 
 %mms.db_init('local_file_db','/Users/cecilia/Data/MMS');
-mms.db_init('local_file_db','/Users/cecilianorgren/Data/MMS');
+%mms.db_init('local_file_db','/Users/cecilianorgren/Data/MMS');
 %mms.db_init('local_file_db','/Users/cno062/Data/MMS');
 %mms.db_init('local_file_db','/Volumes/mms');
+mms.db_init('local_file_db','/Users/cecilianorgren/Documents/Discs/odin');
 db_info = datastore('mms_db');
 
 units = irf_units;
@@ -10,6 +11,8 @@ units = irf_units;
 ic = 3;
 tint = irf.tint('2017-07-11T22:31:00.00Z/2017-07-11T22:37:20.00Z');
 %tint = irf.tint('2017-07-09T17:31:00.00Z/2017-07-09T17:33:00.00Z');
+tint = irf.tint('2017-07-03T05:26:30.000Z/2017-07-03T05:27:10.000Z');
+tint = irf.tint('2017-07-26T00:03:30Z/2017-07-26T00:04:10Z');
 
 %% Load data
 c_eval('gseB? = mms.db_get_ts(''mms?_fgm_brst_l2'',''mms?_fgm_b_gse_brst_l2'',tint);',1:4);
@@ -20,7 +23,7 @@ c_eval('iPDist?_counts = iPDist?; iPDist?_counts.data = (iPDist?.data./iPDistErr
 c_eval('gseVe? = mms.get_data(''Ve_gse_fpi_brst_l2'',tint,?);',1:4);
 c_eval('gseVi? = mms.get_data(''Vi_gse_fpi_brst_l2'',tint,?);',1:4);
 c_eval('gseE? = mms.db_get_ts(''mms?_edp_brst_l2_dce'',''mms?_edp_dce_gse_brst_l2'',tint);',ic);
-
+c_eval('scPot? = mms.db_get_ts(''mms?_edp_brst_l2_scpot'',''mms?_edp_scpot_brst_l2'',tint);',ic);
 c_eval('defatt? = mms.db_get_variable(''mms?_ancillary_defatt'',''zra'',tint);',ic)
 c_eval('defatt?.zdec = mms.db_get_variable(''mms?_ancillary_defatt'',''zdec'',tint).zdec;',ic)
 
@@ -116,12 +119,14 @@ PD_clean = PD_clean_mask;
 %% Prepare data
 % Reduce 1D distributions
 %c_eval('fi?_L = PD_clean.reduce(''1D'',L);',ic)
-ePD_clean = ePDist3.elim([100 Inf]);
+ePD_clean = ePDist3.elim([50 Inf]);
 c_eval('fe?_L = ePD_clean.reduce(''1D'',tsLdsl3,''scpot'',scPot3);',ic)
 c_eval('fe?_N = ePD_clean.reduce(''1D'',tsNdsl3,''scpot'',scPot3);',ic)
 c_eval('fe?_N_vint = ePD_clean.reduce(''1D'',tsNdsl3,''scpot'',scPot3,"vint",10e3*[0 1]);',ic)
+%%
 c_eval('fe?_M = ePD_clean.reduce(''1D'',tsMdsl3,''scpot'',scPot3);',ic)
 c_eval('fe?_M_vint = ePD_clean.reduce(''1D'',tsMdsl3,''scpot'',scPot3,"vint",10e3*[0 1]);',ic)
+
 c_eval('fi?_M = PD_clean.reduce(''1D'',tsMdsl3);',ic)
 c_eval('fi?_M_scpot = PD_clean.reduce(''1D'',tsMdsl3,''scpot'',scPot3);',ic)
 %c_eval('fi?_N = PD_clean.reduce(''1D'',N);',ic)
