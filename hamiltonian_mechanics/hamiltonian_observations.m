@@ -2,8 +2,8 @@
 %mms.db_init('local_file_db','/Users/cecilia/Data/MMS');
 %mms.db_init('local_file_db','/Users/cecilianorgren/Data/MMS');
 %mms.db_init('local_file_db','/Users/cno062/Data/MMS');
-%mms.db_init('local_file_db','/Volumes/mms');
-mms.db_init('local_file_db','/Users/cecilianorgren/Documents/Discs/odin');
+mms.db_init('local_file_db','/Volumes/mms');
+%mms.db_init('local_file_db','/Users/cecilianorgren/Documents/Discs/odin');
 db_info = datastore('mms_db');
 
 units = irf_units;
@@ -12,7 +12,8 @@ ic = 3;
 tint = irf.tint('2017-07-11T22:31:00.00Z/2017-07-11T22:37:20.00Z');
 %tint = irf.tint('2017-07-09T17:31:00.00Z/2017-07-09T17:33:00.00Z');
 tint = irf.tint('2017-07-03T05:26:30.000Z/2017-07-03T05:27:10.000Z');
-tint = irf.tint('2017-07-26T00:03:30Z/2017-07-26T00:04:10Z');
+%tint = irf.tint('2017-07-26T00:03:30Z/2017-07-26T00:04:10Z');
+tint = irf.tint('2017-07-26T00:03:30.000Z/2017-07-26T00:04:10.000Z');
 
 %% Load data
 c_eval('gseB? = mms.db_get_ts(''mms?_fgm_brst_l2'',''mms?_fgm_b_gse_brst_l2'',tint);',1:4);
@@ -58,11 +59,12 @@ N_tor = [0.054, 0.233, 0.971];
 lmn_tor = [L_tor; M_tor; N_tor];
 
 lmn = lmn_edr; % for referee response, edr = nakamura
-
+lmn = [1 0 0; 0 1 0; 0 0 1];
 L = lmn(1,:);
 M = lmn(2,:);
 N = lmn(3,:);
 lmn = [L; M; N];
+
 
 %% Rotate into LMN
 c_eval('mvaVixB? = gseVixB?*lmn''; mvaVixB?.name = ''Vi x B LMN'';',ic)
@@ -126,7 +128,7 @@ c_eval('fe?_N_vint = ePD_clean.reduce(''1D'',tsNdsl3,''scpot'',scPot3,"vint",10e
 %%
 c_eval('fe?_M = ePD_clean.reduce(''1D'',tsMdsl3,''scpot'',scPot3);',ic)
 c_eval('fe?_M_vint = ePD_clean.reduce(''1D'',tsMdsl3,''scpot'',scPot3,"vint",10e3*[0 1]);',ic)
-
+%%
 c_eval('fi?_M = PD_clean.reduce(''1D'',tsMdsl3);',ic)
 c_eval('fi?_M_scpot = PD_clean.reduce(''1D'',tsMdsl3,''scpot'',scPot3);',ic)
 %c_eval('fi?_N = PD_clean.reduce(''1D'',N);',ic)
@@ -152,7 +154,7 @@ h = irf_plot(4);
 c_eval('h(?).Position(1) = h(?).Position(1)-0.04;',1:numel(h))
 fontsize = 12;
 color_nan = [0.9 0.9 0.9]-0.1;
-color_nan = [0.9 0.9 0.9]+0.1;H(4)
+color_nan = [0.9 0.9 0.9]+0.1;
 
 if 1 % B gse
   hca = irf_panel('B LMN');
@@ -789,8 +791,8 @@ if 1 % fe red M
   set(hca,'ColorOrder',mms_colors('xyza'))   
   hca.YLabel.String = {'v_{e,y}','(10^3 km/s)'};
   hca.Color = color_nan;
-  hca.YLim = 40*[-1 1]-10;
-  hca.CLim = [-5 -2.7];
+  %hca.YLim = 40*[-1 1]-10;
+  %hca.CLim = [-5 -2.7];
   hca.YGrid = "on";
   hca.Layer = "top";
   hca.GridAlpha = 0.5;
@@ -862,7 +864,7 @@ irf_plot_axis_align
 %irf_zoom(h,'x',tint_figure)
 %irf_zoom(h,'x',tint_figure_zoom)
 %irf_zoom(h,'x',tint_figure_zoom_incl_sep)
-irf_zoom(h,'x',time_xline + 5*[-1 1])
+%irf_zoom(h,'x',time_xline + 5*[-1 1])
 irf_zoom(h(1),'y')
 
 hl = findobj(gcf,'type','line'); c_eval('hl(?).LineWidth = 1.;',1:numel(hl))
