@@ -11,9 +11,11 @@ units = irf_units;
 ic = 3;
 tint = irf.tint('2017-07-11T22:31:00.00Z/2017-07-11T22:37:20.00Z');
 %tint = irf.tint('2017-07-09T17:31:00.00Z/2017-07-09T17:33:00.00Z');
-tint = irf.tint('2017-07-03T05:26:30.000Z/2017-07-03T05:27:10.000Z');
+%tint = irf.tint('2017-07-03T05:26:30.000Z/2017-07-03T05:27:10.000Z');
 %tint = irf.tint('2017-07-26T00:03:30Z/2017-07-26T00:04:10Z');
-tint = irf.tint('2017-07-26T00:03:30.000Z/2017-07-26T00:04:10.000Z');
+%tint = irf.tint('2017-07-26T00:03:30.000Z/2017-07-26T00:04:10.000Z');
+%tint = irf.tint('2020-08-05T14:13:11.000Z/2020-08-05T14:13:51.000Z');
+
 
 %% Load data
 c_eval('gseB? = mms.db_get_ts(''mms?_fgm_brst_l2'',''mms?_fgm_b_gse_brst_l2'',tint);',1:4);
@@ -30,8 +32,10 @@ c_eval('defatt?.zdec = mms.db_get_variable(''mms?_ancillary_defatt'',''zdec'',ti
 
 
 
+c_eval('gseVExB? = cross(gseE?.resample(gseB?.time),gseB?)/gseB?.abs/gseB?.abs*1e3; gseVExB?.units = '''';',ic) % km/s
 c_eval('gseVexB? = cross(gseVe?*1e3,gseB?.resample(gseVe?.time)*1e-9)*1e3; gseVexB?.units = '''';',ic) % mV/m
 c_eval('gseVixB? = cross(gseVi?*1e3,gseB?.resample(gseVi?.time)*1e-9)*1e3; gseVixB?.units = '''';',ic) % mV/m
+c_eval('[gseE?par,gseE?perp] = irf_dec_parperp(gseB?,gseE?);',ic)
 
 %% Define times, etc... things that are common for the entire study
 tint_figure = irf.tint('2017-07-11T22:33:00.00Z/2017-07-11T22:35:00.00Z');
@@ -43,6 +47,9 @@ tint_figure_zoom = irf.tint('2017-07-11T22:33:30.00Z/2017-07-11T22:34:30.00Z');
 tint_figure_zoom_incl_sep = irf.tint('2017-07-11T22:33:23.00Z/2017-07-11T22:34:30.00Z');
 tint_figure_edr = irf.tint('2017-07-11T22:33:55.00Z/2017-07-11T22:34:12.00Z');
 tint_figure_zoom_inner_idr = irf.tint('2017-07-11T22:33:50.00Z/2017-07-11T22:34:20.00Z');
+
+tint_ions = irf.tint('2017-07-11T22:33:00.00Z/2017-07-11T22:35:00.00Z');
+tint_eles = time_xline + [-5 5];
 
 vL_xline = -170;
 %% Local coordinate system
@@ -59,7 +66,7 @@ N_tor = [0.054, 0.233, 0.971];
 lmn_tor = [L_tor; M_tor; N_tor];
 
 lmn = lmn_edr; % for referee response, edr = nakamura
-lmn = [1 0 0; 0 1 0; 0 0 1];
+%lmn = [1 0 0; 0 1 0; 0 0 1];
 L = lmn(1,:);
 M = lmn(2,:);
 N = lmn(3,:);
@@ -69,8 +76,9 @@ lmn = [L; M; N];
 %% Rotate into LMN
 c_eval('mvaVixB? = gseVixB?*lmn''; mvaVixB?.name = ''Vi x B LMN'';',ic)
 c_eval('mvaVexB? = gseVexB?*lmn''; mvaVexB?.name = ''Ve x B LMN'';',ic)
-%c_eval('mvaVExB? = gseVExB?*lmn''; mvaVExB?.name = ''E LMN'';',ic)
+c_eval('mvaVExB? = gseVExB?*lmn''; mvaVExB?.name = ''E LMN'';',ic)
 c_eval('mvaE? = gseE?*lmn''; mvaE?.name = ''E LMN'';',ic)
+c_eval('mvaE?perp = gseE?perp*lmn''; mvaE?perp.name = ''E LMN'';',ic)
 c_eval('mvaB? = gseB?*lmn''; mvaB?.name = ''B LMN'';',ic)
 c_eval('mvaVi? = gseVi?*lmn''; mvaVi?.name = ''Vi LMN'';',ic)
 c_eval('mvaVe? = gseVe?*lmn''; mvaVe?.name = ''Ve LMN'';',ic)
@@ -122,6 +130,7 @@ PD_clean = PD_clean_mask;
 % Reduce 1D distributions
 %c_eval('fi?_L = PD_clean.reduce(''1D'',L);',ic)
 ePD_clean = ePDist3.elim([50 Inf]);
+%%
 c_eval('fe?_L = ePD_clean.reduce(''1D'',tsLdsl3,''scpot'',scPot3);',ic)
 c_eval('fe?_N = ePD_clean.reduce(''1D'',tsNdsl3,''scpot'',scPot3);',ic)
 c_eval('fe?_N_vint = ePD_clean.reduce(''1D'',tsNdsl3,''scpot'',scPot3,"vint",10e3*[0 1]);',ic)
@@ -146,10 +155,275 @@ n_ = n_*1e-6; % cm^-3
 n_red_vint = irf.ts_scalar(fe3_M.time,n_vint);
 n_red_ = irf.ts_scalar(fe3_M.time,n_);
 
+%% Figure: overview ions and zoom-in on electrons
+
+h = irf_plot(8);
+for ip = 1:numel(h), h(ip).Position(1) = h(ip).Position(1)-0.02; end
+for ip = 1:numel(h), h(ip).Position(3) = h(ip).Position(3)-0.02; end
+
+if 1 % B LMN
+  hca = irf_panel('B LMN');
+  set(hca,'ColorOrder',mms_colors('xyza'))  
+  c_eval('irf_plot(hca,{mvaB?.x,mvaB?.y,mvaB?.z},''comp'');',ic)
+  hca.YLabel.String = {'B','(nT)'};
+  set(hca,'ColorOrder',mms_colors('xyza'))
+  irf_legend(hca,{'x','y','z'}',[1.02 0.98],'fontsize',fontsize);
+end 
+if 1 % Vi LMN
+  hca = irf_panel('Vi LMN');
+  set(hca,'ColorOrder',mms_colors('xyza'))
+  c_eval('irf_plot(hca,{mvaVi?.x.tlim(tint),mvaVi?.y.tlim(tint),mvaVi?.z.tlim(tint)},''comp'');',ic)  
+  hold(hca,'on')
+  %c_eval('irf_plot(hca,{mvaVExB?.resample(mvaVi?).x.tlim(tint),mvaVExB?.resample(mvaVi?).y.tlim(tint),mvaVExB?.resample(mvaVi?).z.tlim(tint)},''comp'');',ic)  
+  hold(hca,'off')
+  hca.YLabel.String = {'v_i','(km/s)'};
+  set(hca,'ColorOrder',mms_colors('xyza'))
+  irf_legend(hca,{'L','M','N'}',[1.02,0.98],'fontsize',fontsize);
+end
+if 1 % fi red M
+  hca = irf_panel('fi M');
+  set(hca,'ColorOrder',mms_colors('xyza'))
+  c_eval('specrec = fi?_M.specrec; ',ic)
+  specrec.p(specrec.p==0) = NaN;
+  c_eval('[~,hcb] = irf_spectrogram(hca,specrec,''donotfitcolorbarlabel'');',ic)   
+  hcb.YLabel.String = 'PSD s/m^4';
+  set(hca,'ColorOrder',mms_colors('xyza'))
+  hca.YLabel.String = {'v_{iM}','(km/s)'};
+  hca.Color = color_nan;
+  hca.CLim = [-4 -1];
+  hca.XLabel = [];
+
+  if 1 % add slippage
+    ax_i1 = axes('position',hca.Position);
+    ax_i1.YAxisLocation = "right";
+    ax_i1.YLim = -(hca.YLim([2 1])*1e3)*units.mp/units.e*1e3;
+    ax_i1.Color = "none";
+    ax_i1.YLabel.String = '-(m_i/e)v_{i,y} (mWb/m)';
+    ax_i1.XTick = [];
+    ax_i1.XLabel = [];
+    ax_i1.TickDir = "out";
+    ax_i1.YDir = 'reverse';
+    %ax_e1.YLim = - hca.YLim([2 1]);
+
+    %hcb.Location = "south";
+    %hcb.Position(1) = 1.2;
+    %hcb.Label.BackgroundColor = 'w';
+    hcb.Position(1) = 0.89;
+    %hca.GridAlpha = 0.5;
+    hca.TickDir = "in";
+    %ax_e1.YLabel.FontSize = fontsize;
+    ax_i1.FontSize = fontsize;
+  end
+end
+
+hca = irf_panel('delme'); 
+delete(irf_panel('delme'))
+h(4) = [];
+h1  = h(1:3);
+h2  = h(4:end);
+
+for ip = 1:numel(h2), h2(ip).Position(2) = h2(ip).Position(2)+0.07; end
+
+
+if 1 % B gse
+  hca = irf_panel('B LMN zoom');
+  set(hca,'ColorOrder',mms_colors('xyza'))  
+  c_eval('irf_plot(hca,{mvaB?.x,mvaB?.y,mvaB?.z},''comp'');',ic)
+  hca.YLabel.String = {'B','(nT)'};
+  set(hca,'ColorOrder',mms_colors('xyza'))
+  irf_legend(hca,{'x','y','z'}',[1.02 0.98],'fontsize',fontsize);
+end 
+if 1 % Ve
+  hca = irf_panel('Ve LMN');
+  set(hca,'ColorOrder',mms_colors('xyza'))
+  scale = 1e3;
+  c_eval('irf_plot(hca,{mvaVe?.x.tlim(tint)/scale,mvaVe?.y.tlim(tint)/scale,mvaVe?.z.tlim(tint)/scale},''comp'');',ic)  
+
+  hca.YLabel.String = {'v_e','(10^3 km/s)'};
+  set(hca,'ColorOrder',mms_colors('xyza'))
+  irf_legend(hca,{'x','y','z'}',[1.02,0.98],'fontsize',fontsize);
+end
+if 1 % E and vexB lmn
+  hca = irf_panel('E LMN zoom');
+  set(hca,'ColorOrder',mms_colors('xyz'))  
+  fhighE = 10;
+  comp = 'y';
+  %EVexB = mveE;
+  %mvaE?.filt(0,fhighE,[],5).(comp)
+  plE = mvaE3.resample(gseVexB3);
+  plEpr = plE + mvaVexB3;
+  nmm = 1;
+  c_eval('irf_plot(hca,{plE.(comp).movmean(nmm),mvaVexB?.(comp).movmean(nmm)},''comp'');',ic)
+  hold(hca,'on')
+  irf_patch(hca,{plEpr.(comp).movmean(nmm),0})
+  hold(hca,'off')
+  hca.YLabel.String = {'E_y','(mV/m)'};
+  set(hca,'ColorOrder',mms_colors('xyz'))
+  irf_legend(hca,{'E','v_exB','E+v_exB'}',[1.02 0.98],'fontsize',fontsize);
+  %irf_legend(hca,{sprintf('< %g Hz',fhighE)},[0.98 0.1],'fontsize',fontsize-2,'color','k');
+
+  hca.YLim = 0.99*[-6 5];
+end 
+if 1 % fe red M
+  hca = irf_panel('fe M');
+  set(hca,'ColorOrder',mms_colors('xyza'))
+  c_eval('specrec = fe?_M.specrec(''1D_velocity'',''10^3 km/s''); ',ic)
+  specrec.p(specrec.p==0) = NaN;
+  c_eval('[~,hcb] = irf_spectrogram(hca,specrec,''donotfitcolorbarlabel'');',ic)   
+  hcb.YLabel.String = 'PSD s/m^4';
+  set(hca,'ColorOrder',mms_colors('xyza'))   
+  hca.YLabel.String = {'v_{e,y}','(10^3 km/s)'};
+  hca.Color = color_nan;
+  %hca.YLim = 40*[-1 1]-10;
+  %hca.CLim = [-5 -2.7];
+  hca.YGrid = "on";
+  hca.Layer = "top";
+  hca.GridAlpha = 0.5;
+  hca.GridLineWidth = 1;
+  hca.YLim = [-45 35]*0.99;  
+  hca.CLim = [-5 -2.5];
+  if 1 % add slippage
+    ax_e1 = axes('position',hca.Position);
+    ax_e1.YAxisLocation = "right";
+    ax_e1.YLim = (hca.YLim*1e6)*units.me/units.e*1e3;
+    ax_e1.Color = "none";
+    ax_e1.YLabel.String = '(m_e/e)v_{e,y} (mWb/m)';
+    ax_e1.XTick = [];
+    ax_e1.TickDir = "out";
+    %ax_e1.YLim = - hca.YLim([2 1]);
+
+    %hcb.Location = "south";
+    %hcb.Position(1) = 1.2;
+    %hcb.Label.BackgroundColor = 'w';
+    hcb.Position(1) = 0.89;
+    %hca.GridAlpha = 0.5;
+    hca.TickDir = "in";
+    %ax_e1.YLabel.FontSize = fontsize;
+    ax_e1.FontSize = fontsize;
+  end
+end
+if 0 % fe red M, vint
+  hca = irf_panel('fe M vint');
+  set(hca,'ColorOrder',mms_colors('xyza'))
+  c_eval('specrec = fe?_M_vint.movmean(1).specrec(''1D_velocity'',''10^3 km/s''); ',ic)
+  specrec.p(specrec.p==0) = NaN;
+  c_eval('[~,hcb] = irf_spectrogram(hca,specrec,''donotfitcolorbarlabel'');',ic)   
+  hcb.YLabel.String = 'PSD s/m^4';
+  set(hca,'ColorOrder',mms_colors('xyza'))   
+  hca.YLabel.String = {'v_{e,y}','(10^3 km/s)'};
+  hca.Color = color_nan;
+  hca.YLim = 40*[-1 1]-10;
+  hca.CLim = [-5 -2.7];
+  hca.YGrid = "on";
+  hca.Layer = "top";
+  hca.GridAlpha = 0.5;
+  hca.GridLineWidth = 1;
+
+  if 1 % add slippage
+    ax_e = axes('position',hca.Position);
+    ax_e.YAxisLocation = "right";
+    ax_e.YLim = (hca.YLim*1e6)*units.me/units.e*1e3;
+    ax_e.Color = "none";
+    ax_e.YLabel.String = '(m_e/e)v_{e,y} (mWb/m)';
+    ax_e.XTick = [];
+    ax_e.TickDir = "out";
+
+    %hcb.Location = "south";
+    %hcb.Position(1) = 1.2;
+    %hcb.Label.BackgroundColor = 'w';
+    hcb.Position(1) = 0.86;
+    %hca.GridAlpha = 0.5;
+    hca.TickDir = "in";
+  end
+end
+
+
+irf_plot_axis_align
+
+irf_zoom(h1,'x',tint_ions)
+irf_zoom(h2,'x',tint_eles)
+irf_zoom(h1(1:2),'y')
+irf_zoom(h2(1:3),'y')
+
+ax_i1.XTick = []; ax_i1.XLabel = [];
+h1(end).XLabel = [];
+
+hmark1 = irf_pl_mark(h1,tint_eles(1),'k','linestyle','--');
+hmark2 = irf_pl_mark(h1,tint_eles(2),'k','linestyle','--');
+irf_plot_zoomin_lines_between_panels(h(3),h(4))
+
+
+hl = findobj(gcf,'type','line'); 
+c_eval('hl(?).LineWidth = 1.;',1:numel(hl))
+c_eval('h(?).LineWidth = 1.;',1:numel(h))
+
+
+h(end).XTickLabelRotation = 0;
+c_eval('h(?).YLabel.Interpreter = ''tex'';',1:numel(h))
+c_eval('h(?).FontSize = fontsize;',1:numel(h))
+%c_eval('h(?).XGrid = ''off''; h(?).YGrid = ''off'';',1:3)
+
+%colormap(pic_colors('candy6'))
+colormap(irf_colormap('magma'))
+
+% Add length on top
+if 0
+  %ax2 = axes('position',h(1).position);
+  %delete(ax2)
+  ax2 = axes('Position',h(1).Position,'XAxisLocation','top','YAxisLocation','right','color','none','TickDir','out');
+  userdata = get(gcf,'userdata');
+  %
+  di = mean(di3.tlim(time_xline+5*[-1 1]).data,1);
+  tstart = irf_time(userdata.t_start_epoch,'epoch>EpochTT');
+  dt = time_xline - tint_figure_zoom_incl_sep(1);
+  dt = time_xline - tstart;
+  %dt = 0;
+
+
+
+  xlim_s = h(1).XLim-1*dt; % time
+
+  xlim_km = xlim_s*170;
+  xlim_di = xlim_km/di;
+
+  %xdata = (xlim_km(1):1000:xlim_km(end))/170;
+  %xdata = (-10000:1000:10000)/170;
+
+  xdata_di = -100:1:100;
+
+  ax2.XTick = xdata_di+0*dt/di;
+
+  ax2.XLim = xlim_di+0*dt/di;
+
+  ax2.XLabel.String = 'd_i';
+  ax2.XAxisLocation = 'top';
+  ax2.YAxisLocation = 'right';
+  ax2.YTick = [];
+  ax2.XTickLabelRotation = 0;
+  ax2.FontSize = fontsize;
+
+  %%
+end
+
+if exist('ax_e1','var'), ax_e1.XTick = []; ax_e1.XLabel = []; end
+%if exist('ax_e','var'), ax_e.XTick = []; ax_e.XLabel = []; end
+
+legends = {'a)','b)','c)','d)','e)','f)','g)','h)','i)','j)','k)','l)','m)'};
+nInd = 1;
+for ii = 1:numel(h)
+  %irf_legend(h(ii),legends{nInd},[0.01 0.98],'color',[0 0 0],'fontsize',fontsize+1)
+  irf_legend(h(ii),legends{nInd},[-0.15 0.999],'color',[0 0 0],'fontsize',fontsize+1)
+  nInd = nInd + 1;
+  h(ii).FontSize = fontsize;
+  h(ii).YLabel.Position(1) = -0.08;
+  %h(ii).Position(1) = h(ii).Position(1)-0.05;
+end
+
+
 %% Figure: Overview, ions
 
 
-h = irf_plot(4);
+h = irf_plot(5);
 %c_eval('h(?).Position(2) = h(?).Position(2)-0.05;',1:numel(h))
 c_eval('h(?).Position(1) = h(?).Position(1)-0.04;',1:numel(h))
 fontsize = 12;
@@ -187,25 +461,46 @@ if 1 % Vi
 end
 
 if 1 % E and vexB lmn
-  hca = irf_panel('E LMN ');
+  comp = 'y';
+  hca = irf_panel(char("E LMN " + comp));
   set(hca,'ColorOrder',mms_colors('xyz'))  
   fhighE = 10;
-  comp = 'y';
   %EVexB = mveE;
   %mvaE?.filt(0,fhighE,[],5).(comp)
-  plE = mvaE3.resample(gseVixB3);
+  plE = mvaE3perp.resample(gseVixB3);
   plEpr = plE + mvaVixB3;
-  nmm = 1;
+  nmm = 10;
   c_eval('irf_plot(hca,{plE.(comp).movmean(nmm),mvaVixB?.(comp).movmean(nmm)},''comp'');',ic)
   hold(hca,'on')
-  irf_patch(hca,{plEpr.(comp).movmean(nmm),0})
+  irf_patch(hca,{plEpr.(comp).movmean(nmm),0});
   hold(hca,'off')
-  hca.YLabel.String = {'E_y','(mV/m)'};
+  hca.YLabel.String = {"E_" + comp,'(mV/m)'};
   set(hca,'ColorOrder',mms_colors('xyz'))
   irf_legend(hca,{'E','v_ixB','E+v_ixB'}',[1.02 0.98],'fontsize',fontsize);
   %irf_legend(hca,{sprintf('< %g Hz',fhighE)},[0.98 0.1],'fontsize',fontsize-2,'color','k');
   
-  hca.YLim = 0.99*[-6 5];
+  %hca.YLim = 0.99*[-6 5];
+end 
+if 0 % E and vexB lmn
+  comp = 'z';
+  hca = irf_panel(char("E LMN " + comp));
+  set(hca,'ColorOrder',mms_colors('xyz'))  
+  fhighE = 10;
+  %EVexB = mveE;
+  %mvaE?.filt(0,fhighE,[],5).(comp)
+  plE = mvaE3perp.resample(gseVixB3);
+  plEpr = plE + mvaVixB3;
+  nmm = 10;
+  c_eval('irf_plot(hca,{plE.(comp).movmean(nmm),mvaVixB?.(comp).movmean(nmm)},''comp'');',ic)
+  hold(hca,'on')
+  irf_patch(hca,{plEpr.(comp).movmean(nmm),0});
+  hold(hca,'off')
+  hca.YLabel.String = {"E_" + comp,'(mV/m)'};
+  set(hca,'ColorOrder',mms_colors('xyz'))
+  irf_legend(hca,{'E','v_ixB','E+v_ixB'}',[1.02 0.98],'fontsize',fontsize);
+  %irf_legend(hca,{sprintf('< %g Hz',fhighE)},[0.98 0.1],'fontsize',fontsize-2,'color','k');
+
+  %hca.YLim = 0.99*[-6 5];
 end 
 if 0 % E lmn
   hca = irf_panel('E LMN ');
@@ -315,6 +610,7 @@ if 1 % fi red M
   
   hca.YLabel.String = {'v_{iM}','(km/s)'};
   hca.Color = color_nan;
+  hca.CLim = [-5 -0.5];
 end
 if 0 % fi red N
   hca = irf_panel('fi N');
@@ -527,7 +823,7 @@ if 0
 %%
 end
 
-if exist('ax_e1','var'), ax_e1.XTick = []; ax_e1.XLabel = []; end
+%if exist('ax_e1','var'), ax_e1.XTick = []; ax_e1.XLabel = []; end
 %if exist('ax_e','var'), ax_e.XTick = []; ax_e.XLabel = []; end
 
 legends = {'a)','b)','c)','d)','e)','f)','g)','h)','i)','j)','k)','l)','m)'};
@@ -549,7 +845,7 @@ end
 %% Figure: Overview, electrons
 
 
-h = irf_plot(4);
+h = irf_plot(5);
 %c_eval('h(?).Position(2) = h(?).Position(2)-0.05;',1:numel(h))
 c_eval('h(?).Position(1) = h(?).Position(1)-0.04;',1:numel(h))
 fontsize = 12;
@@ -817,7 +1113,7 @@ if 1 % fe red M
     ax_e1.FontSize = fontsize;
   end
 end
-if 0 % fe red M, vint
+if 1 % fe red M, vint
   hca = irf_panel('fe M vint');
   set(hca,'ColorOrder',mms_colors('xyza'))
   c_eval('specrec = fe?_M_vint.movmean(1).specrec(''1D_velocity'',''10^3 km/s''); ',ic)
@@ -945,14 +1241,15 @@ end
 
 %% VDFs and magnetic topology
 PDe = ePDist3.elim([100 Inf]).movmean(3);
+PDi = PD_clean;
 %PDe = ePDist3.elim([100 Inf]);
 tint_vdf = time_xline + 1*[-1 1];
 time_vdf = time_xline +-0;
-[~,it] = min(abs(PD.time-time_vdf));
+[~,it] = min(abs(PDi.time-time_vdf+0.2));
 it = it -0;
 [~,it_e] = min(abs(PDe.time-time_vdf));
 it = it -0;
-pd = PD(it);
+pd = PDi(it);
 pde = PDe(it_e);
 Mdsl = tsMdsl3.resample(pd);
 Ldsl = tsLdsl3.resample(pd);
@@ -977,7 +1274,7 @@ zimax = 2*Lx/01/10;
 vref_ion = [-500 500];
 vref_ele = [-30e3 -20e3 -10e3]*1;
 colors = mms_colors('matlab');
-
+showText = true;
 nrows = 2; ncols = 3;
 t = tiledlayout(nrows,ncols);
 %t = tiledlayout(2,3);
@@ -1029,11 +1326,13 @@ if 1 % ion vdf
 
   ax = axes('position',hca.Position);
   ax.YAxisLocation = "origin";
-  ax.XLim = (hca.XLim*1e3)*units.mp/q*1e3;
+  ax.XLim = (hca.XLim*1e3)*units.mp/units.e*1e3;
+  ax.XDir = 'reverse';
   ax.Color = "none";
   ax.XLabel.String = '-(m_p/e)\Delta{v_y} (mWb/m)';
   ax.YTick = [];
   ax.XAxisLocation = "top";
+  ax1.TickDir = "out";
   hlinks_i = linkprop([hca ax],'Position');
 end
 if 1 % B topology and ion slippage
@@ -1073,12 +1372,12 @@ if 1 % electron vdf
 
   ax_e = axes('position',hca.Position);
   ax_e.YAxisLocation = "origin";
-  ax_e.XLim = (hca.XLim*1e3)*units.me/q*1e3;
+  ax_e.XLim = (hca.XLim*1e3)*units.me/units.e*1e3;
   ax_e.Color = "none";
-  ax_e.XLabel.String = '-(m_e/e)\Delta{v_y} (mWb/m)';
+  ax_e.XLabel.String = '(m_e/e)\Delta{v_y} (mWb/m)';
   ax_e.YTick = [];
   ax_e.XAxisLocation = "top";
-
+  ax_e.TickDir = "out";
   hlinks_e = linkprop([hca ax_e],'Position');
 
   hca.XLabel.String = 'v_{e,y} (km/s)';
@@ -1086,7 +1385,7 @@ if 1 % electron vdf
 
   hold(hca,'on')
   for i = 1:numel(vref_ele)    
-    plot(hca,vref_ele(i)*[1 1],hca.YLim,'color',colors(i,:),'linestyle','--','linewidth',1)  
+    plot(hca,vref_ele(i)*[1 1],hca.YLim,'color',colors(i+2,:),'linestyle','--','linewidth',1)  
   end
   hold(hca,'off')
   
@@ -1119,8 +1418,8 @@ if 1 % B topology and electron slippage
 
   hold(hca,'on')
   for i = 1:numel(vref_ele)    
-    Aref = -(vref_ele(i)*1e3)*units.me/q*1e3;
-    contour(hca,X*1e-3,Z*1e-3,A(X,Z)*1e3,Aref*[1 1],"ShowText",false,'color',colors(i,:),'linestyle','--','linewidth',2)
+    Aref = -(vref_ele(i)*1e3)*units.me/units.e*1e3;
+    contour(hca,X*1e-3,Z*1e-3,A(X,Z)*1e3,Aref*[1 1],"ShowText",false,'color',colors(i+2,:),'linestyle','--','linewidth',2)
     
   end
   %contour(hca,X*1e-3,Z*1e-3,A(X,Z)*1e3,0*[1 1],"ShowText",false,'color',colors(i,:)*0,'linestyle','--','linewidth',2)
@@ -1136,8 +1435,8 @@ irf_legend(h(2),'b)',[-0.1 1.1],'color',[0 0 0],'fontsize',fontsize+1)
 irf_legend(h(3),'c)',[-0.2 1.1],'color',[0 0 0],'fontsize',fontsize+1)
 irf_legend(h(4),'d)',[-0.1 1.1],'color',[0 0 0],'fontsize',fontsize+1)
 
-delete(hc1)
-delete(hc2)
+if exist('hc1','var'), delete(hc1); end
+if exist('hc2','var'), delete(hc2); end
 hc1 = connect_axes(h(2), [-xemax zemax]*1e-3, h(4), [-xemax zemax]*1e-3, 'Color','k', 'LineStyle','--');
 hc2 = connect_axes(h(2), [xemax zemax]*1e-3, h(4), [xemax zemax]*1e-3, 'Color','k', 'LineStyle','--');
 %hc1 = connect_axes(h(2), [xemax -zemax]*1e-3, h(4), [xemax -zemax]*1e-3, 'Color','k', 'LineStyle','--');
