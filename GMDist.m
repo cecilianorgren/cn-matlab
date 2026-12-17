@@ -536,6 +536,7 @@ classdef GMDist
 
       prop = nan(nT,Kmax); n = nan(nT,Kmax); Tiso = nan(nT,Kmax); cnt = nan(nT,Kmax);
       V = nan(nT,Kmax,3); T = nan(nT,Kmax,3,3);
+      Ekin = nan(nT,Kmax); Eint = nan(nT,Kmax); Etot = nan(nT,Kmax);
       for it = 1:nT
         if isnan(idx(it)), continue, end
         g = obj.gmm{idx(it)};
@@ -543,6 +544,11 @@ classdef GMDist
         S = GMDist.fullSigma_(g);
         pr = g.ComponentProportion(:);
         Tc = fac*S;                                    % 3 x 3 x Kg
+        mu = g.mu;                                          % [Kg x 3] km/s
+        trS = reshape(S(1,1,:)+S(2,2,:)+S(3,3,:),[1,Kg]);   % trace of each covariance
+        Ekin(it,1:Kg) = 0.5*fac*sum(mu.^2,2).';             % bulk/kinetic (flow) energy [eV]
+        Eint(it,1:Kg) = 0.5*fac*trS;                        % thermal/internal energy = 1.5*Tiso
+        Etot(it,1:Kg) = Ekin(it,1:Kg) + Eint(it,1:Kg);      % mean kinetic energy per particle [eV]
         prop(it,1:Kg) = pr.';
         if ~isempty(obj.counts{idx(it)}), cnt(it,1:Kg) = obj.counts{idx(it)}; end
         Tiso(it,1:Kg) = reshape(Tc(1,1,:)+Tc(2,2,:)+Tc(3,3,:),[1,Kg])/3;
@@ -552,7 +558,8 @@ classdef GMDist
           T(it,k,:,:) = reshape(Tc(:,:,k),[1 1 3 3]);
         end
       end
-      pop = struct('K',Kmax,'prop',prop,'n',n,'V',V,'T',T,'Tiso',Tiso,'counts',cnt);
+      pop = struct('K',Kmax,'prop',prop,'n',n,'V',V,'T',T,'Tiso',Tiso,'counts',cnt, ...
+                   'Eint',Eint,'Ekin',Ekin,'Etot',Etot);
     end
 
     function [isCold,info] = cold(obj,varargin)
@@ -1976,11 +1983,18 @@ classdef GMDist
       %   line up row for row with the fits; 'resample',false returns it as stored.
       p = inputParser;
       addParameter(p,'resample',true);
+      addParameter(p,'nanfill',true);
       parse(p,varargin{:});
       if ~(isstruct(obj.userdata) && isfield(obj.userdata,'TSeries') && isfield(obj.userdata.TSeries,name))
-        error('GMDist:getTS','No stored TSeries ''%s'' (see cacheTS).',name)
+        if p.Results.nanfill
+          ts = irf.ts_vec_xyz(obj.time,nan(obj.time.length,3));
+        else
+          error('GMDist:getTS','No stored TSeries ''%s'' (see cacheTS).',name)
+        end
+      else
+        ts = obj.userdata.TSeries.(name);
       end
-      ts = obj.userdata.TSeries.(name);
+      
       if p.Results.resample && isa(obj.time,'GenericTimeArray')
         ts = ts.resample(obj.time);
       end

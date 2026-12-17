@@ -247,8 +247,8 @@ function S = mixtureStats(G,coldArgs)
   S.maxT = max(pop.Tiso(:,:),[],2);                % eV
   S.wMinT = pop.prop(:,1);
   S.wMaxT = max(pop.prop(:,:),[],2);
-  S.Eth = pop.Eth(:,1);                            % eV
-  S.Ebulk = pop.Ebulk(:,1);                        % eV
+  S.Eint = pop.Eint(:,1);                            % eV
+  S.Ekin = pop.Ekin(:,1);                        % eV
   S.Etot = pop.Etot(:,1);                          % eV
   if ~isempty(coldArgs)
     isCold = G.cold(coldArgs{:});                  % {nT x 1} of logical [1 x K]

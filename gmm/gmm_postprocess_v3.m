@@ -906,8 +906,12 @@ end
 h(1).Title.String = "nEvents = " + stats.nEvents + ", nVDFs = " + stats.nVDFs.(where) + ", region = " + where;
 
 %% Figure, curvature, all
+units = irf_units;
 %for where = ["per5s","post4s"]
-h = setup_subplots(3,2);
+%h = setup_subplots(3,2);
+t = tiledlayout(3,2);
+t.Title.String = 'Spacercaft frame | Coldest population';
+h = t.Children;
 isub = 1;
 
 stats = stats_chord3;
@@ -921,12 +925,14 @@ B = stats.cov.(where).B;
 Babs = vecnorm(B,1,2); % nT
 w_c = Babs*1e-9*units.e/units.mp; % rad/s
 
-hca = h(isub); isub = isub + 1;
+%hca = h(isub); isub = isub + 1;
+hca = nexttile;
 histogram(hca,B(:,1),linspace(0,10,20))
 %hca.XScale = 'log';
 hca.XLabel.String = 'B_x (nT)';
 
-hca = h(isub); isub = isub + 1;
+%hca = h(isub); isub = isub + 1;
+hca = nexttile;
 histogram(hca,R_B,logspace(1.1,5,30))
 hca.XScale = 'log';
 hca.XLabel.String = 'R_B (km)';
@@ -935,28 +941,31 @@ hca.XTick = 10.^(0:5);
 for stat = "bicchord" %["bicmin","bicchord","l1"]
   e1 = linspace(0,5000,15);
   e2 = linspace(0,5000,16);
-  xx = stats.(stat).(where).Ebulk;
-  yy = stats.(stat).(where).Eth;
+  xx = stats.(stat).(where).Ekin;
+  yy = stats.(stat).(where).Eint;
   E = (1*xx + 1*yy); % eV
   v = sqrt(2*E*units.eV/units.mp)*1e-3; % km/s
   rho = v./w_c; % km
   %v = E;
   m = units.mp;
   for i = 1:size(xx,2)
-    hca = h(isub); isub = isub + 1;
+    %hca = h(isub); isub = isub + 1;
+    hca = nexttile;
     histogram(hca,E(:,i),logspace(2.5,4.5,15))
     hca.XLabel.String = 'E = E_{int} + E_{kin}';
     hca.XScale = 'log';
 
-    hca = h(isub); isub = isub + 1;
+    %hca = h(isub); isub = isub + 1;
+    hca = nexttile;
     histogram(hca,rho(:,i),logspace(1.8,4,25))
     hca.XLabel.String = '\rho (km)';
     hca.XScale = 'log';
 
 
-    hca = h(isub); isub = isub + 1;
+    hca = nexttile;
+    %hca = h(isub); isub = isub + 1;
     %scatter(hca,R_B,rho,'.')
-    [N edges mid loc] = histcn([rho R_B],logspace(1,5,20),logspace(1,5,21));
+    [N edges mid loc] = histcn([rho R_B],logspace(1,5,20),logspace(0,6,21));
     fun = @log10;
     pcolor(hca,mid{1:2},fun(N(:,:,ceil(end/2)))')
     shading(hca,'flat')
@@ -964,16 +973,23 @@ for stat = "bicchord" %["bicmin","bicchord","l1"]
     hca.YScale = 'log';
     hca.XTick = 10.^(0:15);
     hca.YTick = 10.^(0:15);
-    addBackground(hca,@(x,y)sqrt(y./x),[1 3],'ShowText','on') % R_B/rho
+    addBackground(hca,@(x,y)sqrt(y./x),[0.1 0.3 1 3 10],'ShowText','on','spacing','log') % R_B/rho
     colormap(irf_colormap(gca,"Blues"))
     hca.XLabel.String = '\rho (km)';
     hca.YLabel.String = 'R_B (km)';
+    hca.Box = "on";
+    hca.Layer = "top";
+    irf_legend(hca,'magnetized',[0.02 0.98],'k')
+    irf_legend(hca,'de-magnetized',[0.98 0.05],'k')
+    irf_legend(hca,'\kappa = ',[0.02 0.05],'k')
+    %hca.Title.String = 'kappa space';
 
 
-
+    
     %kappa = sqrt(R_B.*w_c*sqrt(m/2)./sqrt(E(:,i)*units.eV)).^1;
     kappa = sqrt(R_B./rho);
-    hca = h(isub); isub = isub + 1;
+    hca = nexttile;
+    %hca = h(isub); isub = isub + 1;
     histNorm = 'cdf';
     histogram(hca,kappa,logspace(-2,2,20),'Normalization',histNorm)
     hca.XLabel.String = '\kappa = (R_B/\rho)^{1/2}';
@@ -984,6 +1000,7 @@ for stat = "bicchord" %["bicmin","bicchord","l1"]
     hca.XTick = 10.^(-2:2);
     hca.XGrid = 'on';
     hca.YGrid = 'on';
+    
 
     %histogram(hca,v(:,i))
     %scatter(hca,kappa,stats.(stat).(where).minT(:,i))
@@ -1012,12 +1029,13 @@ isub = 1;
 
 stats = stats_chord3;
 where = "post";
+datafun = @log10;
 for where = ["pre","post"]
 for stat = "bicchord"% ["bicmin","bicchord","l1"]
-  e1 = linspace(0,5000,15);
-  e2 = linspace(0,5000,16);
-  xx = stats.(stat).(where).Ebulk;
-  yy = stats.(stat).(where).Eth;
+  e1 = linspace(0,8000,15);
+  e2 = linspace(0,8000,16);
+  xx = stats.(stat).(where).Ekin;
+  yy = stats.(stat).(where).Eint;
   E = xx + yy;
   % curvB = stats.cov.(where).curvB;
   % curvBabs = vecnorm(curvB,1,2);
@@ -1028,13 +1046,15 @@ for stat = "bicchord"% ["bicmin","bicchord","l1"]
   for i = 1:size(xx,2)
     hca = h(isub); isub = isub + 1;
     [N,~,mid,~ ] = histcn([xx(:,i),yy(:,1)],e1,e2);
-    pcolor(hca,mid{1:2},log10(N(:,:,ceil(end/2)))')
+    pcolor(hca,mid{1:2},datafun(N(:,:,ceil(end/2)))')
     shading(hca,'flat')
-    colorbar(hca)      
+    hcb = colorbar(hca); hcb.Label.String = char(datafun) + " counts";
     addBackground(hca,@(x,y)y./x,1,'linewidth',1);
     addBackground(hca,@(x,y)sqrt(x.^2 + y.^2),0:1000:10000);
-    hca.XLabel.String = 'E_{bulk}';
-    hca.YLabel.String = 'E_{th}';
+    hca.XLabel.String = 'E_{kin}';
+    hca.YLabel.String = 'E_{int}';
+    hca.Box = 'on';
+    hca.Layer = 'top';
     if strcmp(stat,'l1')
       hca.Title.String = "nEvents=" + stats.nEvents + "nVDFs=" + stats.nVDFs.(where) + ", " + stat + "<" + stats.thrL1(i) + ", where=" + where;
     else
