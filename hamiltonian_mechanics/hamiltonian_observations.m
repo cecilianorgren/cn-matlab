@@ -37,6 +37,13 @@ c_eval('gseVexB? = cross(gseVe?*1e3,gseB?.resample(gseVe?.time)*1e-9)*1e3; gseVe
 c_eval('gseVixB? = cross(gseVi?*1e3,gseB?.resample(gseVi?.time)*1e-9)*1e3; gseVixB?.units = '''';',ic) % mV/m
 c_eval('[gseE?par,gseE?perp] = irf_dec_parperp(gseB?,gseE?);',ic)
 
+%%
+c_eval('ne? = mms.get_data(''Ne_fpi_brst_l2'',tint,?);',ic);
+% intertial length
+c_eval('wpi? = (ne?*1e6*units.e^2/units.mp/units.eps0).^0.5;',ic)
+c_eval('di? = 1e-3*(units.c/wpi?);',ic)
+
+
 %% Define times, etc... things that are common for the entire study
 tint_figure = irf.tint('2017-07-11T22:33:00.00Z/2017-07-11T22:35:00.00Z');
 %time_xline = irf_time('2017-07-11T22:34:03.00Z','utc>EpochTT');
@@ -130,20 +137,20 @@ PD_clean = PD_clean_mask;
 % Reduce 1D distributions
 %c_eval('fi?_L = PD_clean.reduce(''1D'',L);',ic)
 ePD_clean = ePDist3.elim([50 Inf]);
-%%
-c_eval('fe?_L = ePD_clean.reduce(''1D'',tsLdsl3,''scpot'',scPot3);',ic)
-c_eval('fe?_N = ePD_clean.reduce(''1D'',tsNdsl3,''scpot'',scPot3);',ic)
-c_eval('fe?_N_vint = ePD_clean.reduce(''1D'',tsNdsl3,''scpot'',scPot3,"vint",10e3*[0 1]);',ic)
-%%
+
+%c_eval('fe?_L = ePD_clean.reduce(''1D'',tsLdsl3,''scpot'',scPot3);',ic)
+%c_eval('fe?_N = ePD_clean.reduce(''1D'',tsNdsl3,''scpot'',scPot3);',ic)
+%c_eval('fe?_N_vint = ePD_clean.reduce(''1D'',tsNdsl3,''scpot'',scPot3,"vint",10e3*[0 1]);',ic)
+
 c_eval('fe?_M = ePD_clean.reduce(''1D'',tsMdsl3,''scpot'',scPot3);',ic)
 c_eval('fe?_M_vint = ePD_clean.reduce(''1D'',tsMdsl3,''scpot'',scPot3,"vint",10e3*[0 1]);',ic)
-%%
-c_eval('fi?_M = PD_clean.reduce(''1D'',tsMdsl3);',ic)
-c_eval('fi?_M_scpot = PD_clean.reduce(''1D'',tsMdsl3,''scpot'',scPot3);',ic)
+
+c_eval('fi?_M = PD_clean.reduce(''1D'',tsMdsl3,''scpot'',scPot3);',ic)
+%c_eval('fi?_M_scpot = PD_clean.reduce(''1D'',tsMdsl3,''scpot'',scPot3);',ic)
 %c_eval('fi?_N = PD_clean.reduce(''1D'',N);',ic)
-%%
-c_eval('fi?_M = PD_clean.reduce(''1D'',[0 1 0]);',ic)
-c_eval('fi?_M_scpot = PD_clean.reduce(''1D'',[0 1 0],''scpot'',scPot3);',ic)
+%
+%c_eval('fi?_M = PD_clean.reduce(''1D'',[0 1 0]);',ic)
+%c_eval('fi?_M_scpot = PD_clean.reduce(''1D'',[0 1 0],''scpot'',scPot3);',ic)
 
 
 %% Calculate density from reduced vdfs
@@ -160,6 +167,9 @@ n_red_ = irf.ts_scalar(fe3_M.time,n_);
 h = irf_plot(8);
 for ip = 1:numel(h), h(ip).Position(1) = h(ip).Position(1)-0.02; end
 for ip = 1:numel(h), h(ip).Position(3) = h(ip).Position(3)-0.02; end
+
+color_nan = [0.9 0.9 0.9]+0.1;
+fontsize = 12;
 
 if 1 % B LMN
   hca = irf_panel('B LMN');
@@ -367,13 +377,14 @@ c_eval('h(?).FontSize = fontsize;',1:numel(h))
 colormap(irf_colormap('magma'))
 
 % Add length on top
-if 0
+if 1
   %ax2 = axes('position',h(1).position);
   %delete(ax2)
   ax2 = axes('Position',h(1).Position,'XAxisLocation','top','YAxisLocation','right','color','none','TickDir','out');
   userdata = get(gcf,'userdata');
   %
   di = mean(di3.tlim(time_xline+5*[-1 1]).data,1);
+  di = 1; % km
   tstart = irf_time(userdata.t_start_epoch,'epoch>EpochTT');
   dt = time_xline - tint_figure_zoom_incl_sep(1);
   dt = time_xline - tstart;
@@ -389,13 +400,16 @@ if 0
   %xdata = (xlim_km(1):1000:xlim_km(end))/170;
   %xdata = (-10000:1000:10000)/170;
 
+  %xdata_di = -100:1:100;
   xdata_di = -100:1:100;
+  xdata_di = xdata_di*100;
+  xdata_di = -10000:2000:10000;
 
   ax2.XTick = xdata_di+0*dt/di;
 
   ax2.XLim = xlim_di+0*dt/di;
 
-  ax2.XLabel.String = 'd_i';
+  ax2.XLabel.String = 'km';
   ax2.XAxisLocation = 'top';
   ax2.YAxisLocation = 'right';
   ax2.YTick = [];
@@ -1453,6 +1467,7 @@ hc2 = connect_axes(h(2), [xemax zemax]*1e-3, h(4), [xemax zemax]*1e-3, 'Color','
 %end
 
 %% Magnetic field model, SI units, 2D
+figure(104)
 units = irf_units;
 Lz = 700e3; % m
 Lx = Lz*20;
@@ -1465,8 +1480,9 @@ A = @(x,z,t,B0,E0) A0(x,z,B0) - E0*t;
 Bx = @(x,z,t,B0,E0) -gradient(A(x,z,t,B0,E0),z);
 Bz = @(x,z,t,B0,E0) gradient(A(x,z,t,B0,E0),x);
 
-z = (4*Lz)*linspace(-1,1,4000);
-x = (8*Lz)*linspace(-1,1,4001);
+
+z = (4*Lz)*linspace(-1,1,1000);
+x = (8*Lz)*linspace(-1,1,1001);
 
 [X,Z] = ndgrid(x,z);
 
@@ -1549,6 +1565,178 @@ hlinks = linkprop(h([4 3]),{'CLim'});
 colormap(flipdim(irf_colormap(gca,"Blues"),1))
 %colormap(irf_colormap(gca,"Magma"))
 colormap(flipdim(irf_colormap(gca,"spectral"),1))
+
+%% VDFs and magnetic topology
+
+fontsize = 12;
+
+units = irf_units;
+ratio = 5;
+Lz  = 1000e3;          % m, half-thickness (z)
+Lx  = ratio*Lz;          % m, half-length (x), aspect ratio 10
+Bx0 = 10e-9;           % T, reconnecting field at |z| = Lz
+Bz0 = Bx0*Lz/Lx;      % T, = Bx0/10, field at |x| = Lx
+
+A0 = @(x,z) -Bx0*z.^2/(2*Lz) + Bz0*x.^2/(2*Lx);   % T*m
+A = @(x,z) A0(x,z);
+Bx = @(x,z) -Bx0*z/Lz;      % = -dA/dz
+Bz = @(x,z)  Bz0*x/Lx;      % =  dA/dx
+
+xemax = 2*Lx/10;
+zemax = 2*Lx/10/ratio;
+ximax = 2*Lx/01;
+zimax = 2*Lx/01/ratio;
+
+z = (zimax)*linspace(-1,1,1000);
+x = (ximax)*linspace(-1,1,1001);
+
+[X,Z] = ndgrid(x,z);
+
+vref_ion = [-500 500];
+verr_ion = 200;
+vref_ele = [-30e3 -20e3 -10e3]*1;
+verr_ele = 3e3;
+colors = mms_colors('matlab');
+showText = true;
+nrows = 4; ncols = 1;
+t = tiledlayout(nrows,ncols);
+%t = tiledlayout(2,3);
+isub = 1;
+h(isub) = nexttile([1,1]); isub = isub + 1; 
+h(isub) = nexttile([1,1]); isub = isub + 1;
+h(isub) = nexttile([1,1]); isub = isub + 1;
+h(isub) = nexttile([1,1]); isub = isub + 1;
+isub = 1;
+
+if 1 % B topology and ion slippage
+  hca = h(isub); isub = isub + 1;
+  x = ximax*linspace(-1,1,101);
+  z = zimax*linspace(-1,1,100);
+  [X,Z] = ndgrid(x,z);
+  matA = A(X,Z)*1e3;
+  minA = floor(min([A(X(:),Z(:))])*1e3)*1e-3;
+  maxA =  ceil(max([A(X(:),Z(:))])*1e3)*1e-3;    
+  levA = minA:5e-3:maxA;
+  levA = levA-min(abs(levA));
+
+  contour(hca,X*1e-3,Z*1e-3,A(X,Z)*1e3,levA*1e3,"ShowText",showText,'color','k')
+  hca.XLabel.String = 'x (km)';
+  hca.YLabel.String = 'z (km)';
+  hca.Title.String = 'A_y (mWb/m)';
+  hca.CLim = [minA maxA]*1e3;
+  hold(hca,'on')
+  contour(hca,X*1e-3,Z*1e-3,A(X,Z)*1e3,[0 0],"ShowText",showText,'color','k','linestyle','--')
+  hold(hca,'off')
+
+  hold(hca,'on')  
+  plot(hca,1e-3*xemax*[-1 1 1 -1 -1],1e-3*zemax*[-1 -1 1 1 -1],'color','k','linestyle',':','linewidth',1)    
+  hold(hca,'off')
+
+  hold(hca,'on')
+  for i = 1:numel(vref_ion)    
+    Aref = (vref_ion(i)*1e3)*units.mp/q*1e3;
+    Aref_m = (vref_ion(i)-verr_ion)*1e3*units.mp/q*1e3;
+    Aref_p = (vref_ion(i)+verr_ion)*1e3*units.mp/q*1e3;
+    %contour(hca,X*1e-3,Z*1e-3,A(X,Z)*1e3,Aref*[1 1],"ShowText",false,'color',colors(i,:),'linestyle','--','linewidth',2)
+    i_p = Z(1,:)>0;    
+    S = contourcs(x*1e-3,z*1e-3,matA',[Aref_m Aref_p]);
+    xx = [S(1).X([1:end]) S(3).X([end:-1:1])];
+    yy = [S(1).Y([1:end]) S(3).Y([end:-1:1])];    
+    patch(hca,xx,yy,xx*0,'facecolor',colors(i,:),'edgecolor','none','facealpha',0.5)
+    xx = [S(2).X([1:end]) S(4).X([end:-1:1])];
+    yy = [S(2).Y([1:end]) S(4).Y([end:-1:1])];    
+    patch(hca,xx,yy,xx*0,'facecolor',colors(i,:),'edgecolor','none','facealpha',0.5)
+  end
+  hold(hca,'off')
+  hca.XAxis.Exponent = 0;
+end
+if 1 % B topology and electron slippage
+  hca = h(isub); isub = isub + 1;
+  %levA = minA(X(:),Z(:))])A:2e-3:maxA;
+  x = xemax*linspace(-1,1,101);
+  z = zemax*linspace(-1,1,100);
+  [X,Z] = ndgrid(x,z);
+  matA = A(X,Z)*1e3;
+  Amap = A(X,Z);
+  
+  minA = min(Amap(:));
+  maxA = max(Amap(:));
+  minA = floor(min([A(X(:),Z(:))])*1e3)*1e-3;
+  maxA =  ceil(max([A(X(:),Z(:))])*1e3)*1e-3;    
+  levA = minA:0.1e-3:maxA;
+
+  contour(hca,X*1e-3,Z*1e-3,A(X,Z)*1e3,levA*1e3,"ShowText",showText,'color','k')
+  hca.XLabel.String = 'x (km)';
+  hca.YLabel.String = 'z (km)';
+  hca.Title.String = 'A_y (mWb/m)';
+  hca.CLim = [minA maxA]*1e3;
+  hold(hca,'on')
+  contour(hca,X*1e-3,Z*1e-3,A(X,Z)*1e3,[0 0],"ShowText",showText,'color','k','linestyle','--')
+  hold(hca,'off')
+
+  hold(hca,'on')
+  for i = 1:numel(vref_ele)    
+    Aref = (vref_ele(i)*1e3)*units.mp/q*1e3;
+    Aref_m = -(vref_ele(i)-verr_ele)*1e3*units.me/q*1e3;
+    Aref_p = -(vref_ele(i)+verr_ele)*1e3*units.me/q*1e3;
+    %contour(hca,X*1e-3,Z*1e-3,A(X,Z)*1e3,Aref*[1 1],"ShowText",false,'color',colors(i,:),'linestyle','--','linewidth',2)
+    i_p = Z(1,:)>0;    
+    S = contourcs(x*1e-3,z*1e-3,matA',[Aref_m Aref_p]);
+    xx = [S(1).X([1:end]) S(3).X([end:-1:1])];
+    yy = [S(1).Y([1:end]) S(3).Y([end:-1:1])];    
+    patch(hca,xx,yy,xx*0,'facecolor',colors(i+2,:),'edgecolor','none','facealpha',0.5)
+    xx = [S(2).X([1:end]) S(4).X([end:-1:1])];
+    yy = [S(2).Y([1:end]) S(4).Y([end:-1:1])];    
+    patch(hca,xx,yy,xx*0,'facecolor',colors(i+2,:),'edgecolor','none','facealpha',0.5)
+  end
+  hold(hca,'off')
+  hca.XLim = xemax*[-1 1]*1e-3;
+  hca.YLim = zemax*[-1 1]*1e-3;
+end
+
+if 1 % Bx
+  hca = h(isub); isub = isub + 1;
+  x = ximax*linspace(-1,1,101);
+  z = zimax*linspace(-1,1,100);
+  plot(hca,z*1e-3,Bx(0,z)*1e9)
+  hca.XLabel.String = 'x (km)';
+  hca.YLabel.String = 'B (nT)';
+end
+if 1 % Bz
+  hca = h(isub); isub = isub + 1;
+  x = ximax*linspace(-1,1,101);
+  z = zimax*linspace(-1,1,100);
+  plot(hca,x*1e-3,Bz(x,0)*1e9)
+  hca.XLabel.String = 'z (km)';
+  hca.YLabel.String = 'B (nT)';
+  hca.XAxis.Exponent = 0;
+end
+
+hl = findobj(gcf,'type','line'); c_eval('hl(?).LineWidth = 1.;',1:numel(hl))
+c_eval('h(?).LineWidth = 1.;',1:numel(h))
+
+irf_legend(h(1),'a)',[-0.1 1.1],'color',[0 0 0],'fontsize',fontsize+1)
+irf_legend(h(2),'b)',[-0.1 1.1],'color',[0 0 0],'fontsize',fontsize+1)
+irf_legend(h(3),'c)',[-0.1 1.1],'color',[0 0 0],'fontsize',fontsize+1)
+irf_legend(h(4),'d)',[-0.1 1.1],'color',[0 0 0],'fontsize',fontsize+1)
+
+if exist('hc1','var'), delete(hc1); end
+if exist('hc2','var'), delete(hc2); end
+hc1 = connect_axes(h(1), [-xemax zemax]*1e-3, h(2), [-xemax zemax]*1e-3, 'Color','k', 'LineStyle','--');
+hc2 = connect_axes(h(1), [xemax zemax]*1e-3, h(2), [xemax zemax]*1e-3, 'Color','k', 'LineStyle','--');
+%hc1 = connect_axes(h(2), [xemax -zemax]*1e-3, h(4), [xemax -zemax]*1e-3, 'Color','k', 'LineStyle','--');
+
+%legends = {'a)','b)','c)','d)','e)','f)','g)','h)','i)','j)','k)','l)','m)'};
+%nInd = 1;
+%for ii = 1:numel(h)
+%  %irf_legend(h(ii),legends{nInd},[0.01 0.98],'color',[0 0 0],'fontsize',fontsize+1)
+%  irf_legend(h(ii),legends{nInd},[-0.2 1.1],'color',[0 0 0],'fontsize',fontsize+1)
+%  nInd = nInd + 1;
+%  %h(ii).FontSize = fontsize;
+%  %h(ii).YLabel.Position(1) = -0.08;
+%  %h(ii).Position(1) = h(ii).Position(1)-0.05;
+%end
+
 
 %%
 t = tiledlayout(2,3);
